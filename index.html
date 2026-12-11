@@ -11,7 +11,6 @@
 <meta name="apple-mobile-web-app-title" content="Ex App">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
-
 <meta name="claude:search" content="A mobile-first personal finance app that logs monthly card expenses and analyses them by category, shop, card and nature (repeat or one-time). It also tracks credit card EMIs, supplier installment plans, gold loans, rent-house booking income and a monthly payables plan. Looks like a clean budgeting or expense-tracker app with a bottom tab bar, in Sri Lankan rupees.">
 <style>
 :root{color-scheme:light;--bg:#f3f4f6;--card:#fff;--ink:#16181d;--mut:#5f6673;--line:#e3e6ea;--acc:#0b6b63;--accbg:#def1ee;--bad:#b42318;--badbg:#fdeceb;--good:#067647;--goodbg:#e3f6ec;--warn:#8a5a00;--warnbg:#fff3d1;
@@ -145,7 +144,7 @@ function sync(){CATS.splice(0,CATS.length,...S.cats);CARDS.splice(0,CARDS.length
 function migrate(o){
   
   
-  if(!o.paid)o.paid={};if(!o.rec)o.rec=[];if(!o.acc)o.acc=[];if(!o.sink)o.sink=[];if(!o.nw)o.nw=[];if(!o.cash)o.cash=[];if(!o.recDone)o.recDone={};
+  if(!o.paid)o.paid={};if(!o.rec)o.rec=[];if(!o.alias)o.alias={};if(!o.acc)o.acc=[];if(!o.sink)o.sink=[];if(!o.nw)o.nw=[];if(!o.cash)o.cash=[];if(!o.recDone)o.recDone={};
   if(!o.hist)o.hist=[];
   
   if(!o.cats)o.cats=[...DEF_CATS];if(!o.shops)o.shops=[...DEF_SHOPS];if(!o.owners)o.owners=['Me','Partner'];
@@ -219,6 +218,7 @@ function viewHome(){
   ${nextMonthBanner()}
   ${alertsHtml()}
   ${salaryPlanHtml()}
+  ${forecastHome()}
   ${cashHomeHtml()}
   ${limitsHtml(true)}
   ${cardDueHtml()}
@@ -282,6 +282,7 @@ function viewSpend(){
   else if(UI.spend==='log'){
     const fav=agg(S.tx.map(t=>({...t,a:1})),t=>t.s).slice(0,6);
     body=`<div class="row" style="margin-bottom:10px"><input id="qe" placeholder="Quick add: shop 3590 cardname" enterkeyhint="go" autocomplete="off"><button class="btn sm pri" data-a="quickAdd" style="flex:none">Add</button></div>
+    <button class="btn sm" data-a="smsPaste" style="width:100%;margin-bottom:10px">Paste bank SMS</button>
     ${fav.length?`<div class="qc">${fav.map(f=>`<button class="btn sm" data-a="shopAdd" data-v="${esc(f.k)}">${esc(f.k)}</button>`).join('')}</div>`:''}
     <div class="two" style="margin-bottom:12px"><input id="q" type="search" placeholder="Search shop, note, amount…" value="${esc(UI.q)}"><select id="cf"><option value="">All categories</option>${CATS.map(c=>`<option ${c===UI.cf?'selected':''}>${c}</option>`).join('')}</select></div><div style="margin-bottom:12px"><select id="kf" aria-label="Card"><option value="">All cards</option>${CARDS.map(c=>`<option ${c===UI.kf?'selected':''}>${c}</option>`).join('')}</select></div><div id="txlist">${txListHtml()}</div>${otherDueHtml()}`;
   }else{
@@ -318,12 +319,14 @@ function viewDebts(){
   }else if(sub==='sup'){
     const tb=sum(S.sup,s=>supInfo(s).bal);
     body=`<div class="tiles"><div class="tile"><small>Total balance to pay</small><b>${rs(tb)}</b></div><div class="tile"><small>Total agreed</small><b>${rs(sum(S.sup,s=>s.total))}</b></div></div>
-    ${S.sup.map(s=>{const i=supInfo(s);return `<section class="card"><div class="row sp"><div><div style="font-weight:700;font-size:17px">${esc(s.n)}</div><small>${rs(s.total)} · ${rs(s.inst)} per installment</small></div><span class="chip ${i.bal?'warn':'good'}">${i.bal?rs(i.bal)+' due':'✓ Settled'}</span></div>
+    ${(()=>{const card=s=>{const i=supInfo(s);return `<section class="card"><div class="row sp"><div><div style="font-weight:700;font-size:17px">${esc(s.n)}</div><small>${rs(s.total)} · ${rs(s.inst)} per installment</small></div><span class="chip ${i.bal?'warn':'good'}">${i.bal?rs(i.bal)+' due':'✓ Settled'}</span></div>
     <div class="meter" style="margin:12px 0 6px"><i style="width:${i.pct}%"></i></div><div class="row sp"><small>${f0(i.pct)}% paid · ${rs(i.done)} (advance ${rs(s.adv)})</small><small>${i.bal?'≈ '+(Math.round(i.left*10)/10)+' installments left':''}</small></div>
     ${i.next?`<div class="kv"><span>Next installment due</span><b>${fd(i.next)}</b></div>`:''}
     <details data-id="sp${s.id}" ${UI.open.has('sp'+s.id)?'open':''}><summary>${s.pays.length} payments</summary>${[...s.pays].sort((a,b)=>a.d.localeCompare(b.d)).map((p,k)=>`<div class="item" data-a="editPay" data-id="${s.id}" data-pid="${p.id}"><div class="m"><div class="t">Payment ${k+1}</div><div class="s">${fd(p.d)}</div></div><div class="a">${rs(p.a)}</div></div>`).join('')}</details>
-    <div class="row" style="margin-top:8px">${supInfo(s).bal>0?`<button class="btn sm pri" data-a="paySup" data-id="${s.id}" style="flex:1">Mark installment paid</button>`:''}<button class="btn sm" data-a="addPay" data-id="${s.id}" style="flex:1">+ Payment</button><button class="btn sm" data-a="editSup" data-id="${s.id}" style="flex:1;background:var(--bg);color:var(--ink)">Edit plan</button></div></section>`}).join('')}
-    <button class="btn pri" style="width:100%" data-a="addSup">+ Add supplier plan</button>`;
+    <div class="row" style="margin-top:8px">${supInfo(s).bal>0?`<button class="btn sm pri" data-a="paySup" data-id="${s.id}" style="flex:1">Mark installment paid</button>`:''}<button class="btn sm" data-a="addPay" data-id="${s.id}" style="flex:1">+ Payment</button><button class="btn sm" data-a="editSup" data-id="${s.id}" style="flex:1;background:var(--bg);color:var(--ink)">Edit plan</button></div></section>`};const on=S.sup.filter(x=>supInfo(x).bal>0),cl=S.sup.filter(x=>supInfo(x).bal<=0);
+    return `<div class="dh">ONGOING PLANS (${on.length})</div>${on.length?on.map(card).join(''):'<div class="empty">No ongoing supplier plans.</div>'}
+    <button class="btn pri" style="width:100%;margin-bottom:6px" data-a="addSup">+ Add supplier plan</button>
+    ${cl.length?`<div class="dh">CLOSED PLANS (${cl.length})</div>${cl.map(card).join('')}`:''}`})()}`;
   }else{
     const g=S.gold,T=goldTot();
     const nearest=[...g.items].sort((a,b)=>a.to.localeCompare(b.to))[0];
@@ -364,7 +367,20 @@ function viewPayables(){
 
 /* ---------- sheets / forms ---------- */
 const sheet=$('#sheet'),bk=$('#bk'),sb=$('#sheetBody');
-function openSheet(html){sb.innerHTML=html;bk.style.display='block';requestAnimationFrame(()=>sheet.classList.add('open'));sheet.scrollTop=0}
+const SI_D={"Cash-flow forecast":"මුදල් ප්‍රවාහ අනුමානය","Open forecast":"අනුමානය බලන්න","Find subscriptions":"දායකත්ව සොයන්න","Subscription finder":"දායකත්ව සෙවුම","Make recurring":"නිතර පුනරාවර්තන කරන්න","COMING UP":"ඉදිරියේදී","Lowest point":"අවම මට්ටම","Paste bank SMS":"බැංකු SMS ඇලවීම","Read SMS":"SMS කියවන්න","Home": "මුල් පිටුව", "Spend": "වියදම්", "Debts": "ණය", "Income": "ආදායම", "Plan": "සැලැස්ම", "Assets": "වත්කම්", "Overview": "දළ විශ්ලේෂණය", "Expenses": "වියදම්", "Debts & loans": "ණය සහ බැඳීම්", "Payables plan": "ගෙවීම් සැලැස්ම", "Assets & net worth": "වත්කම් සහ ශුද්ධ වටිනාකම", "Analysis": "විශ්ලේෂණය", "Cards": "කාඩ්පත්", "Year": "වසර", "Cash": "මුදල්", "Calendar": "දින දර්ශනය", "History": "ඉතිහාසය", "Categories": "වර්ග", "Shops": "වෙළඳසැල්", "Suppliers": "සැපයුම්කරුවන්", "Alerts": "අනතුරු ඇඟවීම්", "Salary plan": "වැටුප් සැලැස්ම", "Card limits": "කාඩ්පත් සීමා", "Card bills from this salary": "මෙම වැටුපෙන් ගෙවිය යුතු කාඩ්පත් බිල්පත්", "Other payments due": "ගෙවිය යුතු වෙනත් ගෙවීම්", "Budgets": "අයවැය", "Compare months": "මාස සංසන්දනය", "Coming up": "ඉදිරියේදී", "Money commitments": "මුදල් බැඳීම්", "Cash in hand": "අතේ ඇති මුදල්", "Rent house income": "කුලී ගෙයින් ආදායම", "Savings goals": "ඉතිරි කිරීමේ ඉලක්ක", "Net worth over time": "කාලයත් සමඟ ශුද්ධ වටිනාකම", "What you owe": "ඔබ ගෙවිය යුතු දේ", "Net worth": "ශුද්ධ වටිනාකම", "Recurring expenses": "නැවත නැවත සිදුවන වියදම්", "Pay-off planner": "ගෙවීම් සැලසුම්කරු", "Which card should I use?": "කුමන කාඩ්පත භාවිතා කරමි?", "Backup & restore": "උපස්ථ සහ ප්‍රතිස්ථාපනය", "App lock": "යෙදුම් අගුල", "Cash book": "මුදල් පොත", "Debt-free timeline": "ණය නැති වන කාලරාමුව", "Month by month": "මාසයෙන් මාසය", "By category": "වර්ගය අනුව", "By card": "කාඩ්පත අනුව", "Top shops": "ඉහළම වෙළඳසැල්", "Salary by month": "මාසය අනුව වැටුප", "Card statements due": "ගෙවිය යුතු කාඩ්පත් ප්‍රකාශන", "Card EMI plans": "කාඩ්පත් EMI සැලසුම්", "Rent house bookings": "කුලී ගෙයි වෙන්කිරීම්", "Your last 7 days": "ඔබේ පසුගිය දින 7", "Check your month dates": "ඔබේ මාස දින පරීක්ෂා කරන්න", "Back up your data": "ඔබේ දත්ත උපස්ථ කරන්න", "Safe to spend": "වියදම් කළ හැකි ආරක්ෂිත මුදල", "Save": "සුරකින්න", "Cancel": "අවලංගු කරන්න", "Delete": "මකන්න", "Edit": "සංස්කරණය", "Done": "අවසන්", "Close": "වසන්න", "Add": "එක් කරන්න", "Restore": "ප්‍රතිස්ථාපනය කරන්න", "Copy": "පිටපත් කරන්න", "Mark paid": "ගෙවූ බව සලකුණු කරන්න", "Got it": "තේරුණා", "Set PIN": "PIN සකසන්න", "Change PIN": "PIN වෙනස් කරන්න", "Remove PIN": "PIN ඉවත් කරන්න", "Encrypted backup": "සංකේතනය කළ උපස්ථය", "Plain backup": "සාමාන්‍ය උපස්ථය", "Save as file": "ගොනුවක් ලෙස සුරකින්න", "Back up now": "දැන්ම උපස්ථ කරන්න", "Close this month": "මෙම මාසය වසන්න", "Start next month": "ඊළඟ මාසය ආරම්භ කරන්න", "+ Month": "+ මාසය", "Export": "අපනයනය", "Manage": "කළමනාකරණය", "Rename": "නම වෙනස් කරන්න", "Erase all data": "සියලු දත්ත මකන්න", "Reset to sample data": "නියැදි දත්ත වෙත යළි සකසන්න", "Suggest budgets": "අයවැය යෝජනා කරන්න", "Suggest": "යෝජනා", "Set manually": "අතින් සකසන්න", "Set budgets": "අයවැය සකසන්න", "Use all suggestions": "සියලු යෝජනා භාවිතා කරන්න", "Fix all dates": "සියලු දින නිවැරදි කරන්න", "Monthly review": "මාසික සමාලෝචනය", "+ Add": "+ එක් කරන්න", "+ Add bank account": "+ බැංකු ගිණුමක් එක් කරන්න", "+ Add card": "+ කාඩ්පතක් එක් කරන්න", "+ Add payment": "+ ගෙවීමක් එක් කරන්න", "+ Add recurring expense": "+ නැවත නැවත වියදමක් එක් කරන්න", "+ New savings goal": "+ නව ඉතිරි කිරීමේ ඉලක්කයක්", "+ Add EMI plan": "+ EMI සැලසුමක් එක් කරන්න", "+ Add booking": "+ වෙන්කිරීමක් එක් කරන්න", "+ Payment": "+ ගෙවීම", "Add expense": "වියදමක් එක් කරන්න", "Add first expense": "පළමු වියදම එක් කරන්න", "Add EMI plan": "EMI සැලසුමක් එක් කරන්න", "Add account": "ගිණුමක් එක් කරන්න", "Edit plan": "සැලැස්ම සංස්කරණය", "Set cash balance": "මුදල් ශේෂය සකසන්න", "Mark all card bills paid": "සියලු කාඩ්පත් බිල්පත් ගෙවූ බව සලකුණු කරන්න", "Mark installment paid": "වාරිකය ගෙවූ බව සලකුණු කරන්න", "Save today’s point": "අද අගය සුරකින්න", "Take out": "ඉවත් කරන්න", "Amount (Rs)": "මුදල (රු.)", "Date": "දිනය", "Category": "වර්ගය", "Shop": "වෙළඳසැල", "Card": "කාඩ්පත", "Nature": "ස්වභාවය", "One time": "එක් වරක්", "Repeat": "නැවත නැවත", "Note (optional)": "සටහන (අමතර)", "Name": "නම", "Income (Rs)": "ආදායම (රු.)", "Salary received on": "වැටුප ලැබෙන දිනය", "Next salary date": "ඊළඟ වැටුප් දිනය", "Owner": "හිමිකරු", "Bank / lender": "බැංකුව / ණය දෙන්නා", "Monthly installment (Rs)": "මාසික වාරිකය (රු.)", "First installment month": "පළමු වාරික මාසය", "Last installment month": "අවසන් වාරික මාසය", "Original amount (Rs)": "මුල් මුදල (රු.)", "Interest rate % (optional)": "පොලී අනුපාතය % (අමතර)", "Balance (Rs)": "ශේෂය (රු.)", "Type": "වර්ගය", "As of": "දිනට", "Whose card (shared cards)": "කාඩ්පත කාගේද (හවුල් කාඩ්පත්)", "Auto": "ස්වයංක්‍රීය", "Target amount (Rs)": "ඉලක්ක මුදල (රු.)", "Set aside each salary (Rs)": "එක් වැටුපකින් වෙන් කරන මුදල (රු.)", "Needed by (optional)": "අවශ්‍ය දිනය (අමතර)", "Backup password (8+ characters)": "උපස්ථ මුරපදය (අකුරු 8+)", "Backup text": "උපස්ථ පෙළ", "Restore from backup (paste here)": "උපස්ථයෙන් ප්‍රතිස්ථාපනය (මෙහි අලවන්න)", "Supplier / item": "සැපයුම්කරු / භාණ්ඩය", "Total amount (Rs)": "මුළු මුදල (රු.)", "Advance paid (Rs)": "ගෙවූ ඉදිරිපත් මුදල (රු.)", "Advance date": "ඉදිරිපත් මුදල ගෙවූ දිනය", "Installment amount (Rs)": "වාරික මුදල (රු.)", "Cycle start day (1–31)": "චක්‍රය ආරම්භ වන දිනය (1–31)", "Payment due day (1–31)": "ගෙවිය යුතු දිනය (1–31)", "Item": "අයිතමය", "Weight (g)": "බර (ග්‍රෑ.)", "Loan value (Rs)": "ණය වටිනාකම (රු.)", "From": "සිට", "To": "දක්වා", "Language": "භාෂාව", "Salary": "වැටුප", "Spent": "වියදම", "Received": "ලැබුණු", "Total": "මුළු", "free": "ඉතිරි", "available": "ඉතිරි", "over": "ඉක්මවා", "Paid": "ගෙවා ඇත", "✓ Paid": "✓ ගෙවා ඇත", "Shortfall": "හිඟය", "Left to spend": "වියදම් කිරීමට ඉතිරි", "Left over": "ඉතිරිය", "Still to pay (all plans)": "තවම ගෙවිය යුතු (සියලු සැලසුම්)", "Paid per month now": "දැන් මාසිකව ගෙවන්නේ", "Card EMIs / month": "කාඩ්පත් EMI / මාසයට", "Supplier balance": "සැපයුම්කරු ශේෂය", "Gold loan": "රන් ණය", "Gold loans": "රන් ණය", "Rent-house net": "කුලී ගෙයි ශුද්ධ ආදායම", "Cash received": "ලැබුණු මුදල්", "Cash given / put away": "දුන් / තැන්පත් කළ මුදල්", "+ Cash received": "+ මුදල් ලැබීම", "+ Cash payment": "+ මුදල් ගෙවීම", "Gold (assessed value)": "රන් (තක්සේරු වටිනාකම)", "Bank account": "බැංකු ගිණුම", "Savings / fixed deposit": "ඉතිරිකිරීම් / ස්ථාවර තැන්පතු", "Investment": "ආයෝජන", "Other": "වෙනත්", "Supplier installments": "සැපයුම්කරු වාරික", "Card EMI balances": "කාඩ්පත් EMI ශේෂ", "Card purchases not yet paid": "තවම ගෙවා නැති කාඩ්පත් මිලදී ගැනීම්", "Bookings": "වෙන්කිරීම්", "In": "ලැබීම", "Out": "ගෙවීම", "Cards bills": "කාඩ්පත් බිල්පත්", "All cards": "සියලු කාඩ්පත්", "All categories": "සියලු වර්ග", "All": "සියල්ල", "Today": "අද", "No matching expenses.": "ගැලපෙන වියදම් නැත.", "No expenses in this month yet.": "මෙම මාසයේ තවම වියදම් නැත.", "None yet.": "තවම නැත.", "No goals yet.": "තවම ඉලක්ක නැත.", "Whole month report (PDF)": "සම්පූර්ණ මාස වාර්තාව (PDF)", "Export CSV / PDF": "CSV / PDF අපනයනය", "Manage categories, shops & names": "වර්ග, වෙළඳසැල් සහ නම් කළමනාකරණය", "PDF reports": "PDF වාර්තා", "CSV files": "CSV ගොනු", "Salary received on ": "වැටුප ලැබෙන දිනය", "Monthly budgets": "මාසික අයවැය", "Suggested budgets": "යෝජිත අයවැය", "Only add where I have no budget": "අයවැයක් නැති තැන් පමණක් එක් කරන්න", "Start a new month": "නව මාසයක් ආරම්භ කරන්න", "Edit month": "මාසය සංස්කරණය", "Fill from card statements": "කාඩ්පත් ප්‍රකාශන වලින් පුරවන්න", "Search shop, note, amount…": "වෙළඳසැල, සටහන, මුදල සොයන්න…"};
+const SI_RX=[["^Due (\\d.*)$", "නියමිත දිනය $1"], ["^(\\d+) entries$", "සටහන් $1"], ["^(\\d+)% of (Rs [\\d,]+) used$", "$2 න් $1% භාවිතා කර ඇත"], ["^Rs ([\\d,]+) free$", "ඉතිරි රු. $1"], ["^(\\d+) days? left$", "දින $1 ක් ඉතිරියි"]].map(x=>[new RegExp(x[0]),x[1]]);
+let LANG='en';try{LANG=localStorage.getItem('exApp.lang')||'en'}catch(e){}
+const L2=(en,si)=>LANG==='si'?si:en;
+function xlStr(t){const m=t.match(/^([\s✓⚠▼▲＋+−·←→💳]*)([\s\S]*?)(\s*)$/);if(!m||!m[2])return t;const core=m[2];let r=SI_D[core];if(r===undefined){for(const [re,rep] of SI_RX){if(re.test(core)){r=core.replace(re,rep);break}}}return r===undefined?t:m[1]+r+m[3]}
+function xl(root){
+  if(LANG!=='si'||!root)return;
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);const L=[];let n;while(n=w.nextNode()){const p=n.parentElement;if(p&&!['SCRIPT','STYLE','TEXTAREA'].includes(p.tagName))L.push(n)}
+  L.forEach(n=>{const v=xlStr(n.nodeValue);if(v!==n.nodeValue)n.nodeValue=v});
+  root.querySelectorAll&&root.querySelectorAll('[placeholder]').forEach(e=>{const v=xlStr(e.getAttribute('placeholder'));if(v!==e.getAttribute('placeholder'))e.setAttribute('placeholder',v)});
+}
+function xlAll(){xl(document.querySelector('header'));xl($('#nav'));xl($('#main'));xl(sb)}
+
+function openSheet(html){sb.innerHTML=html;xl(sb);bk.style.display='block';requestAnimationFrame(()=>sheet.classList.add('open'));sheet.scrollTop=0}
 function closeSheet(){sheet.classList.remove('open');bk.style.display='none';UI.closeOpen=false}
 function openForm(o){
   const h=o.fields.map(x=>{
@@ -424,6 +440,8 @@ const A={
  wkDismiss(){S.wk=todayISO();save();render()},
  fundNew(){fundForm({id:null,n:'',target:'',monthly:'',due:''})},fundEdit(d){fundForm(S.sink.find(x=>x.id===d.id))},fundAdd(d){fundMoveForm(S.sink.find(x=>x.id===d.id),'in')},fundOut(d){fundMoveForm(S.sink.find(x=>x.id===d.id),'out')},
  nwSave(){nwSnap(true);render();toast('Saved today’s net worth point.',3000)},
+ lang(d){LANG=d.v;try{localStorage.setItem('exApp.lang',LANG)}catch(e){}closeSheet();render(true)},
+ monthReview(){openReview()},
  accNew(){accForm({id:null,n:'',kind:ACCK[0],a:'',d:todayISO()})},accEdit(d){accForm(S.acc.find(x=>x.id===d.id))},cashSet(){cashSetForm()},
  recOpen(){openRecurring()},recNew(){recForm({s:'',a:'',day:1,c:CATS[0],k:CARDS[0],h:''})},recEdit(d){recForm(S.rec.find(r=>r.id===d.id))},
  fixAllDates(){let n=0;for(let k=0;k<12;k++){const I=dateIssues();if(!I.length)break;I.forEach(x=>{x.p.next=x.to;n++})}save();render();toast('Month dates fixed so each month ends when the next one starts.',6000)},
@@ -440,7 +458,7 @@ const A={
  fillPlan(){fillPlanFromStatements()},
  sf(d){S.safe=S.safe||{emi:true,sup:true,gold:false};S.safe[d.v]=!S.safe[d.v];save();render()},
  budgets(){const b=S.budgets||{};openForm({title:'Monthly budgets',hint:'Set a limit per category. Leave 0 for no limit.',fields:CATS.map(c=>({k:c,l:c,t:'number'})),vals:b,onSave(v){S.budgets={};CATS.forEach(c=>{if(v[c]>0)S.budgets[c]=v[c]})}})},
- quickAdd(){quickEntry($('#qe').value)},
+ quickAdd(){quickEntry($('#qe').value)},forecast(){openForecast()},fcDays(d){UI.fcDays=+d.v;openForecast()},subs(){openSubs()},subRec(d){const x=(UI.subL||[])[+d.v];if(x)recForm({s:x.shop,a:Math.round(x.med),day:x.day,c:x.c,k:x.k,h:x.h})},smsPaste(){smsPaste()},smsRead(){smsRead()},
  shopAdd(d){const x=shopDefaults(d.v)||{c:'Other',k:CARDS[0],n:'One time'};txForm({id:null,d:todayISO(),c:x.c,s:d.v,k:x.k,n:x.n,a:''})}
 };
 function shopDefaults(shop){const k=(shop||'').trim().toLowerCase();if(!k)return null;return S.tx.filter(t=>(t.s||'').toLowerCase()===k).sort((a,b)=>b.d.localeCompare(a.d))[0]||null}
@@ -453,8 +471,133 @@ function quickEntry(text){
   const d=shopDefaults(shop)||{};
   txForm({id:null,d:todayISO(),c:d.c||'Other',s:shop,k:card||d.k||CARDS[0],n:d.n||'One time',a:amt});
 }
+
+const SMS_SIG=[];
+const SMON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+const smsNorm=x=>String(x||'').toLowerCase().replace(/\(apprx\)/g,'').replace(/[^a-z0-9]/g,'');
+function smsPrefix(a,b){let i=0;while(i<a.length&&i<b.length&&a[i]===b[i])i++;return i}
+function smsMatch(raw){
+  const n=smsNorm(raw);if(n.length<3)return{shop:'',how:''};
+  for(const k of Object.keys(S.alias||{})){if(k===n||smsPrefix(k,n)>=Math.min(10,Math.min(k.length,n.length)))return{shop:S.alias[k],how:'alias'}}
+  const all=[...new Set([...SHOPS,...S.tx.map(x=>x.s)].filter(Boolean))];
+  let best='',bl=0;
+  for(const sh of all){const m=smsNorm(sh);if(m.length<4)continue;if(m===n||n.includes(m)||(n.length>=6&&m.includes(n))){if(m.length>bl){best=sh;bl=m.length}}}
+  if(best)return{shop:best,how:'name'};
+  return{shop:'',how:''};
+}
+function parseSms(txt){
+  const t=String(txt||'').replace(/\s+/g,' ').trim();if(!t)return null;
+  let card='';
+  for(const c of CARDS){if(c==='Cash')continue;if(new RegExp('\\b'+c.replace(/ /g,'\\s+')+'\\b','i').test(t)){card=c;break}}
+  if(!card)for(const [re,c] of SMS_SIG){if(re.test(t)&&CARDS.includes(c)){card=c;break}}
+  const nb=t.replace(/(Av\.?\s*Bal|Avl\.?\s*Bal|Available\s*Bal(?:ance)?)[^0-9]{0,12}[\d,]+(?:\.\d+)?/ig,' ');
+  let am=nb.match(/(?:LKR|Rs\.?)\s*:?\s*([\d,]+(?:\.\d+)?)/i)||nb.match(/\b(?:for|of)\s+([\d,]+\.\d{2})\b/i)||nb.match(/\b([\d,]+\.\d{2})\b/);
+  const a=am?num(am[1]):'';
+  const now=new Date(),yy=now.getFullYear();let d='';
+  let m1=t.match(/\b(\d{1,2})[-\/ ]([A-Za-z]{3})[a-z]*[-\/ ](\d{2,4})\b/);
+  if(m1&&SMON[m1[2].toLowerCase()]){let y=+m1[3];if(y<100)y+=2000;d=y+'-'+String(SMON[m1[2].toLowerCase()]).padStart(2,'0')+'-'+String(+m1[1]).padStart(2,'0')}
+  else{let m2=[...t.matchAll(/\b([A-Za-z]{3})[-\/ ](\d{1,2})\b/g)].find(q=>SMON[q[1].toLowerCase()]);if(m2){const mo=SMON[m2[1].toLowerCase()];let y=yy;let dd=new Date(y,mo-1,+m2[2]);if(dd>new Date(now.getTime()+864e5))y--;d=y+'-'+String(mo).padStart(2,'0')+'-'+String(+m2[2]).padStart(2,'0')}}
+  let mer='';
+  let mm=t.match(/\*{3,}\s*:\s*(.+?)\s*(?:\(Apprx\)|LKR|Rs\b)/i)
+   ||t.match(/~\s*(.+?)\s*(?:~|\bis approved)/i)
+   ||t.match(/\bat\s+(.+?)\s+(?:on\s+[A-Za-z0-9-]+|is approved|Avl|Av\.?\s*Bal|Available|Call|\(|LKR)/i)
+   ||t.match(/\bat\s+(.+?)\s*$/i);
+  if(mm)mer=mm[1].replace(/\s*\(Apprx\)/i,'').replace(/~+$/,'').trim();
+  return{a,d:d||todayISO(),dKnown:!!d,mer,card,raw:t}
+}
+function smsToTx(r){
+  const m=smsMatch(r.mer),def=m.shop?(shopDefaults(m.shop)||{}):{};
+  const t={id:null,d:r.d,c:def.c||'Other',s:m.shop||r.mer,k:r.card||def.k||CARDS[0],n:def.n||'One time',a:r.a};
+  t._sk=smsNorm(r.mer);t._nd=!r.dKnown;t._m=m.how;
+  t._dup=S.tx.some(x=>x.a===r.a&&x.d===r.d&&x.k===t.k);
+  return t}
+function smsPaste(){
+  UI.smsQ=[];
+  openSheet(`<h3>Paste bank SMS</h3><p class="mut" style="font-size:14px;margin:6px 0 10px">Paste one or more card SMS (separate with a blank line). The app reads only the amount, date, shop and card. The SMS text itself is not saved.</p>
+  <textarea id="smsT" rows="7" placeholder="Paste SMS here" autocomplete="off" style="width:100%"></textarea>
+  <div class="row" style="margin-top:12px"><button class="btn" data-a="close" style="flex:1">Cancel</button><button class="btn pri" data-a="smsRead" style="flex:1">Read SMS</button></div>`)}
+function smsRead(){
+  const raw=($('#smsT')||{}).value||'';
+  let parts=raw.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);
+  if(parts.length<=1){const sp=raw.split(/\n(?=[^\n]*(?:SMS Alert|Your Credit Card|Cr\s*Crd|Transaction Approved))/i).map(x=>x.trim()).filter(Boolean);if(sp.length>1)parts=sp}
+  const L=parts.map(parseSms).filter(r=>r&&r.a);
+  closeSheet();
+  if(!L.length){toast('Could not find an amount in that SMS. Use Quick add instead.');return}
+  UI.smsQ=L;smsNext()}
+function smsNext(total){
+  const r=(UI.smsQ||[]).shift();if(!r)return;const t=smsToTx(r);
+  const left=UI.smsQ.length;
+  txForm(t);
+  const msg=[t._nd?'No date in this SMS, so today is used.':'',t._dup?'⚠ Same amount, date and card is already saved.':'',t._m==='alias'?'Shop matched from your earlier choice.':t._m==='name'?'Shop matched to “'+t.s+'”. Check it is right.':'New shop name from SMS. Change it to your own name if needed.',left?left+' more SMS waiting.':''].filter(Boolean).join(' ');
+  toast(msg,7000)}
+
+function forecast(days){
+  const today=todayISO(),end=addDays(today,days),ev=[];
+  let start=sum(S.acc||[],x=>x.a)+Math.max(0,cashBalance().bal);
+  const nxt=S.periods.filter(p=>p.next&&p.next>=today&&p.next<end).sort((a,b)=>a.next.localeCompare(b.next))[0];
+  const lastInc=[...S.periods].filter(p=>p.income>0).sort((a,b)=>(a.from||'').localeCompare(b.from||'')).pop();
+  const got=new Set();
+  S.periods.forEach(p=>{if(p.from&&p.from>=today&&p.from<end&&p.income>0){ev.push({d:p.from,t:'Salary · '+p.label,a:p.income,in:1});got.add(p.from)}});
+  S.periods.forEach(p=>{if(p.next&&p.next>=today&&p.next<end&&!got.has(p.next)&&!S.periods.some(q=>q.from===p.next&&q.income>0)&&lastInc){ev.push({d:p.next,t:'Salary expected (same as '+lastInc.label+')',a:lastInc.income,in:1});got.add(p.next)}});
+  stmtsDue(today,end).filter(c=>!isPaid(c)&&c.total>0).forEach(c=>ev.push({d:c.due,t:c.card+' card bill'+(c.end>=today?' (so far)':''),a:c.total}));
+  windowEvents(today,end).forEach(e=>{if(e.d<end)ev.push({d:e.d,t:e.t,a:e.a,gold:/^Gold/.test(e.t)})});
+  (S.rec||[]).filter(r=>!S.cards[r.k]).forEach(r=>{for(let j=0;j<4;j++){const a=new Date(today+'T00:00:00'),d=dayIn(a.getFullYear(),a.getMonth()+j,r.day);if(d>=today&&d<end&&!S.recDone[r.id+'|'+d.slice(0,7)])ev.push({d,t:r.s+' (recurring)',a:r.a})}});
+  ev.sort((a,b)=>a.d.localeCompare(b.d));
+  let bal=start,min={v:start,d:today},neg=null;const pts=[{d:today,v:start}];
+  ev.forEach(e=>{bal+=e.in?e.a:-e.a;e.bal=bal;pts.push({d:e.d,v:bal});if(bal<min.v)min={v:bal,d:e.d};if(bal<0&&!neg)neg=e.d});
+  return{today,end,start,ev,pts,min,neg,final:bal}}
+function fcChart(F){
+  const W=340,H=110,pad=6,n=daysBetween(F.today,F.end)||1,vs=F.pts.map(p=>p.v),mx=Math.max(...vs,0),mn=Math.min(...vs,0),rg=(mx-mn)||1;
+  const X=d=>pad+daysBetween(F.today,d)/n*(W-2*pad),Y=v=>pad+(mx-v)/rg*(H-2*pad);
+  let path='',py=Y(F.start),px=X(F.today);path='M'+px.toFixed(1)+' '+py.toFixed(1);
+  F.pts.slice(1).forEach(p=>{path+=' H'+X(p.d).toFixed(1)+' V'+Y(p.v).toFixed(1)});path+=' H'+(W-pad);
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Projected balance over the next ${n} days" style="display:block"><line x1="${pad}" x2="${W-pad}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="currentColor" stroke-opacity=".35" stroke-dasharray="3 3"/><path d="${path}" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linejoin="round"/>${F.neg?`<circle cx="${X(F.neg).toFixed(1)}" cy="${Y(F.ev.find(e=>e.d===F.neg).bal).toFixed(1)}" r="4" fill="var(--bad,#b42318)" stroke="var(--card,#fff)" stroke-width="2"/>`:''}<text x="${pad}" y="${(Y(0)-3).toFixed(1)}" font-size="9" fill="currentColor" fill-opacity=".6">0</text></svg>`}
+function forecastHome(){
+  if(!(S.acc||[]).length&&!S.periods.some(p=>p.next))return '';
+  const F=forecast(60);
+  const head=F.neg?`<b style="color:var(--bad,#b42318)">▼ Short from ${fd(F.neg)}</b>`:`<b>${rs(F.min.v)}<small> lowest</small></b>`;
+  return `<section class="card" data-a="forecast" style="cursor:pointer" role="button" tabindex="0"><div class="row sp"><h2 style="margin:0">Cash-flow forecast</h2>${head}</div><small class="mut">Next 60 days · starting ${rs(F.start)} in bank accounts and cash${(S.acc||[]).length?'':' (add your bank balances on the Assets tab)'}</small>
+  <div style="margin-top:6px">${fcChart(F)}</div><div class="row sp" style="margin-top:8px"><small class="mut">Tap for the full breakdown ›</small><button class="btn sm" data-a="subs">Find subscriptions</button></div></section>`}
+function openForecast(){
+  const d=UI.fcDays||60,F=forecast(d);
+  openSheet(`<h3>Cash-flow forecast</h3>
+  <div class="row" style="margin:6px 0 10px">${[30,60,90].map(n=>`<button class="btn sm ${n===d?'pri':''}" data-a="fcDays" data-v="${n}" style="flex:1">${n} days</button>`).join('')}</div>
+  ${fcChart(F)}
+  <div class="kv" style="margin-top:8px"><span>Money now (accounts + cash)</span><b>${rs(F.start)}</b></div>
+  <div class="kv"><span>Lowest point</span><b>${rs(F.min.v)} · ${fd(F.min.d)}</b></div>
+  <div class="kv"><span>After ${d} days</span><b>${rs(F.final)}</b></div>
+  ${F.neg?`<div class="item" style="cursor:default"><span class="chip warn" aria-hidden="true">⚠</span><div class="m"><div class="s" style="color:var(--ink)">Money runs out around ${fd(F.neg)}. Move a payment, pay part of a card bill, or move money in before then.</div></div></div>`:''}
+  ${(()=>{const typ=e=>e.in?'Salary':/card bill/.test(e.t)?'Card bills':/^Gold/.test(e.t)?'Gold loans':/installment/.test(e.t)?'Supplier installments':/recurring/.test(e.t)?'Recurring':'Other payments';
+    const g={};F.ev.forEach(e=>{const k=typ(e);g[k]=(g[k]||0)+e.a});
+    const ms={};F.ev.forEach(e=>{const m=e.d.slice(0,7),o=ms[m]||(ms[m]={i:0,o:0,end:0});if(e.in)o.i+=e.a;else o.o+=e.a;o.end=e.bal});
+    const gi=Object.keys(g);return `<div class="dh">BREAKDOWN</div>${gi.length?gi.map(k=>`<div class="kv"><span>${k}</span><b>${k==='Salary'?'+':'−'}${rs(g[k])}</b></div>`).join(''):''}
+    <div class="dh">BY MONTH</div>${Object.keys(ms).sort().map(m=>`<div class="kv"><span>${fym(m)}</span><b style="text-align:right">${ms[m].i?'+'+rs(ms[m].i)+' · ':''}−${rs(ms[m].o)}<small class="mut" style="display:block">ends ${rs(ms[m].end)}</small></b></div>`).join('')}`})()}
+  <div class="dh">COMING UP</div>
+  ${F.ev.length?F.ev.map(e=>`<div class="item" style="cursor:default"><div class="m"><div class="t">${esc(e.t)}</div><div class="s">${fd(e.d)}${e.gold?' · redeem or renew':''}</div></div><div class="a"><div>${e.in?'+':'−'}${rs(e.a)}</div><small class="mut">${F.neg&&e.bal<0?'▼ ':''}${rs(e.bal)}</small></div></div>`).join(''):'<div class="empty">Nothing due in this period.</div>'}
+  ${F.ev.some(e=>e.in)?'':'<small class="mut" style="display:block;margin-top:8px">No salary is counted because no next salary date falls in this period. Set it on the month (tap the month on Home, then Edit).</small>'}<small class="mut" style="display:block;margin-top:8px">Includes unpaid card bills, installments, gold loans, plan lines and recurring cash items. A card bill marked “so far” can still grow. Everyday spending you have not entered yet is not included, so keep a little spare.</small>
+  <button class="btn" data-a="close" style="width:100%;margin-top:12px">Done</button>`)}
+function findSubs(){
+  const by={};S.tx.filter(t=>t.s&&!t.rid&&t.a>0).forEach(t=>{const k=smsNorm(t.s);(by[k]=by[k]||{n:t.s,L:[]}).L.push(t)});
+  const recK=new Set((S.rec||[]).map(r=>smsNorm(r.s))),out=[];
+  Object.keys(by).forEach(k=>{if(recK.has(k)||k.length<3)return;const L=by[k].L.sort((a,b)=>a.d.localeCompare(b.d)),mon={};L.forEach(t=>{(mon[t.d.slice(0,7)]=mon[t.d.slice(0,7)]||[]).push(t)});
+    const ms=Object.keys(mon).sort();if(ms.length<3)return;
+    const per=ms.map(m=>mon[m].reduce((x,t)=>x+t.a,0)),sorted=[...per].sort((a,b)=>a-b),med=sorted[Math.floor(sorted.length/2)];
+    const like=per.filter(v=>Math.abs(v-med)<=med*.15).length;if(like<3||like/ms.length<.6)return;
+    if(mon[ms[ms.length-1]].length>2||L.length/ms.length>1.6)return;
+    const gap=ms.filter((m,i)=>i&&(+m.slice(0,4)*12+ +m.slice(5,7))-(+ms[i-1].slice(0,4)*12+ +ms[i-1].slice(5,7))>2).length;if(gap>1)return;
+    const last=L[L.length-1],lastAmt=per[per.length-1],up=lastAmt>med*1.05&&Math.abs(lastAmt-med)>=50;
+    out.push({shop:by[k].n,med,months:ms.length,day:+last.d.slice(8),c:last.c,k:last.k,h:last.h||'',last:lastAmt,up,year:med*12,lastM:ms[ms.length-1]})});
+  return out.sort((a,b)=>b.med-a.med)}
+function openSubs(){
+  const L=findSubs();UI.subL=L;
+  openSheet(`<h3>Subscription finder</h3><p class="mut" style="font-size:14px;margin:4px 0 10px">Shops where you paid a similar amount in 3 or more months.</p>
+  ${L.length?`<div class="kv"><span>Looks like a monthly cost</span><b>${rs(sum(L,x=>x.med))}</b></div><div class="kv"><span>Per year</span><b>${rs(sum(L,x=>x.year))}</b></div>
+  ${L.map((x,i)=>`<div class="item" style="cursor:default"><div class="m"><div class="t">${esc(x.shop)}</div><div class="s">${x.months} months · usually day ${x.day} · ${esc(x.k)}${x.up?` · ▲ last month ${rs(x.last)}`:''}</div></div><div class="a"><div>${rs(x.med)}</div><button class="btn sm" data-a="subRec" data-v="${i}">Make recurring</button></div></div>`).join('')}
+  <small class="mut" style="display:block;margin-top:8px">“Make recurring” adds it to Recurring expenses so it is entered for you each month. Ignore anything that is not really a subscription, such as groceries.</small>`
+  :`<div class="empty">No repeating payments found yet. Add a few more months of expenses and check again.</div>`}
+  <button class="btn" data-a="close" style="width:100%;margin-top:12px">Done</button>`)}
 function txForm(t){UI.editTx=t;openForm({title:t.id?'Edit expense':'Add expense',fields:[{k:'a',l:'Amount (Rs)',t:'number',req:1},{k:'d',l:'Date',t:'date',req:1},{k:'c',l:'Category',t:'selnew',nl:'category',opts:CATS},{k:'s',l:'Shop',list:[...new Set([...SHOPS,...S.tx.map(x=>x.s)])].sort()},{k:'k',l:'Card',t:'select',opts:CARDS},{k:'h',l:'Whose card (shared cards)',t:'select',opts:['Auto',...S.owners]},{k:'n',l:'Nature',t:'select',opts:NATURE}],vals:{...t,h:t.h||'Auto'},
-  onSave(v){regCat(v.c);regShop(v.s);if(v.h==='Auto')delete v.h;let x=t;if(t.id){Object.assign(t,v);if(!v.h)delete t.h}else{x={...v,id:uid(),pid:period().id};S.tx.push(x)}placeTx(x)},onDelete:t.id?()=>{S.tx=S.tx.filter(x=>x.id!==t.id)}:null});dueHint();const si=$('#f [name=s]');if(si&&!t.id){const touched=new Set();['c','k','n'].forEach(k=>$('#f [name='+k+']').addEventListener('change',()=>touched.add(k)));si.addEventListener('change',()=>{const d=shopDefaults(si.value);if(d){[['c',d.c],['k',d.k],['n',d.n]].forEach(([k,v])=>{if(!touched.has(k))$('#f [name='+k+']').value=v});$('#f').dispatchEvent(new Event('change'))}})}}
+  onSave(v){regCat(v.c);regShop(v.s);if(t._sk&&v.s){if(!(S.alias[t._sk]===v.s))S.alias[t._sk]=v.s}if(v.h==='Auto')delete v.h;let x=t;if(t.id){Object.assign(t,v);if(!v.h)delete t.h}else{x={...v,id:uid(),pid:period().id};S.tx.push(x)}placeTx(x)},onDelete:t.id?()=>{S.tx=S.tx.filter(x=>x.id!==t.id)}:null,then:()=>{if(UI.smsQ&&UI.smsQ.length)setTimeout(()=>smsNext(),350)}});dueHint();const si=$('#f [name=s]');if(si&&!t.id){const touched=new Set();['c','k','n'].forEach(k=>$('#f [name='+k+']').addEventListener('change',()=>touched.add(k)));si.addEventListener('change',()=>{const d=shopDefaults(si.value);if(d){[['c',d.c],['k',d.k],['n',d.n]].forEach(([k,v])=>{if(!touched.has(k))$('#f [name='+k+']').value=v});$('#f').dispatchEvent(new Event('change'))}})}}
 function emiForm(e){openForm({title:e.id?'Edit EMI plan':'Add EMI plan',fields:[{k:'i',l:'Item',req:1},{k:'a',l:'Monthly installment (Rs)',t:'number',req:1},{k:'b',l:'Bank / lender',list:BANKS},{k:'o',l:'Owner',t:'select',opts:S.owners},{k:'p',l:'Original amount (Rs)',t:'number'},{k:'r',l:'Interest rate % (optional)',t:'number'},{k:'st',l:'First installment month',t:'month',req:1},{k:'en',l:'Last installment month',t:'month',req:1}],vals:e,
   onSave(v){if(e.id)Object.assign(e,v);else S.emis.push({...v,id:uid()})},onDelete:e.id?()=>{S.emis=S.emis.filter(x=>x.id!==e.id)}:null})}
 function supForm(s){openForm({title:s.id?'Edit supplier plan':'Add supplier plan',fields:[{k:'n',l:'Supplier / item',req:1},{k:'total',l:'Total amount (Rs)',t:'number',req:1},{k:'adv',l:'Advance paid (Rs)',t:'number'},{k:'advD',l:'Advance date',t:'date'},{k:'inst',l:'Installment amount (Rs)',t:'number'}],vals:s,
@@ -473,7 +616,8 @@ async function deriveKey(pw,salt,use){const km=await crypto.subtle.importKey('ra
 async function encText(plain,pw){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),key=await deriveKey(pw,salt,'encrypt');const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(plain)));return 'EXENC1:'+b64(salt)+':'+b64(iv)+':'+b64(ct)}
 async function decText(t,pw){const [,a,b,c]=t.split(':');const key=await deriveKey(pw,unb64(a),'decrypt');return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(b)},key,unb64(c)))}
 function backupSheet(){
-  openSheet(`<div class="row" style="margin:6px 0 16px;flex-wrap:wrap"><button class="btn" data-a="manage">Manage categories, shops &amp; names</button><button class="btn" data-a="exportSheet">Export CSV / PDF</button></div><h3>Backup &amp; restore</h3><p class="mut" style="margin:-6px 0 12px;font-size:13px">Your data lives in this browser only. Create a backup, store it somewhere private, and paste it below to restore on this or another phone. An encrypted backup is unreadable without the password — and cannot be recovered if you forget it.</p>
+  openSheet(`<div class="row" style="margin:6px 0 10px"><button class="btn ${LANG==='en'?'pri':''}" data-a="lang" data-v="en" style="flex:1">English</button><button class="btn ${LANG==='si'?'pri':''}" data-a="lang" data-v="si" style="flex:1">සිංහල</button></div>
+  <div class="row" style="margin:6px 0 16px;flex-wrap:wrap"><button class="btn" data-a="manage">Manage categories, shops &amp; names</button><button class="btn" data-a="exportSheet">Export CSV / PDF</button></div><h3>Backup &amp; restore</h3><p class="mut" style="margin:-6px 0 12px;font-size:13px">Your data lives in this browser only. Create a backup, store it somewhere private, and paste it below to restore on this or another phone. An encrypted backup is unreadable without the password — and cannot be recovered if you forget it.</p>
   <label class="fld"><span>Backup password (8+ characters)</span><input id="bpw" type="password" autocomplete="off" placeholder="Needed for encrypted backups"></label>
   <div class="row" style="margin-bottom:12px"><button class="btn pri" id="bcopy">Encrypted backup</button><button class="btn" id="bplain">Plain backup</button></div>
   <label class="fld"><span>Backup text</span><textarea id="bt" rows="4" readonly placeholder="Press a button above to create your backup"></textarea></label>
@@ -535,7 +679,7 @@ function catDelta(){
   return `<section class="card"><h2>Compare months</h2><small class="mut">${esc(period().label)} vs</small>${sel}
   <div class="tiles"><div class="tile"><small>${esc(Q.label)}</small><b>${rs(tp)}</b></div><div class="tile"><small>${esc(period().label)}</small><b>${rs(tc)}</b></div></div>
   <div class="kv" style="margin:8px 0"><b>${td>0?'▲ Spending is up':td<0?'▼ Spending is down':'No change'}</b><b style="color:${td>0?'var(--bad)':td<0?'var(--good)':'inherit'}">${rs(Math.abs(td))}${pc!=null?' ('+f0(Math.abs(pc))+'%)':''}</b></div>
-  ${rows.map(mk).join('')}</section>`;
+  ${rows.map(mk).join('')}<button class="btn sm" data-a="monthReview" style="margin-top:10px">Monthly review</button></section>`;
 }
 function cashBalance(){
   const cin=sum((S.cash||[]).filter(x=>x.kind!=='out'),x=>x.a),cout=sum((S.cash||[]).filter(x=>x.kind==='out'),x=>x.a),spent=sum(S.tx.filter(t=>t.k==='Cash'));
@@ -874,7 +1018,7 @@ function recForm(r){
    onDelete:r.id?()=>{S.rec=S.rec.filter(x=>x.id!==r.id)}:null});
 }
 function openRecurring(){
-  openSheet(`<h3>Recurring expenses</h3><p class="mut" style="font-size:13px;margin:-4px 0 10px">Things that repeat every month, such as phone, internet or school fees. They are added for you on the day you choose.</p>${(S.rec||[]).length?S.rec.map(r=>`<div class="item" data-a="recEdit" data-id="${r.id}"><div class="m"><div class="t">${esc(r.s)}</div><div class="s">Day ${r.day} · ${esc(r.c)} · ${esc(r.k)}${r.h?' · '+esc(r.h):''}</div></div><div class="a">${rs(r.a)}</div></div>`).join(''):'<div class="empty">None yet.</div>'}<button class="btn pri" data-a="recNew" style="width:100%;margin-top:10px">+ Add recurring expense</button><button class="btn" data-a="close" style="width:100%;margin-top:6px">Done</button>`);
+  openSheet(`<h3>Recurring expenses</h3><p class="mut" style="font-size:13px;margin:-4px 0 10px">Things that repeat every month, such as phone, internet or school fees. They are added for you on the day you choose.</p>${(S.rec||[]).length?S.rec.map(r=>`<div class="item" data-a="recEdit" data-id="${r.id}"><div class="m"><div class="t">${esc(r.s)}</div><div class="s">Day ${r.day} · ${esc(r.c)} · ${esc(r.k)}${r.h?' · '+esc(r.h):''}</div></div><div class="a">${rs(r.a)}</div></div>`).join(''):'<div class="empty">None yet.</div>'}<button class="btn pri" data-a="recNew" style="width:100%;margin-top:10px">+ Add recurring expense</button><button class="btn" data-a="subs" style="width:100%;margin-top:6px">Find subscriptions</button><button class="btn" data-a="close" style="width:100%;margin-top:6px">Done</button>`);
 }
 function catForm(old){
   const used=old?S.tx.filter(t=>t.c===old).length:0;
@@ -946,8 +1090,24 @@ function dueHint(){
     h.style.display='flex';h.className='note'+(m?(m[0]==='good'?' good':m[0]==='bad'?' bad':''):'');
     h.innerHTML=`<span>💳</span><span>${esc(card)} statement ${fd(c.st)} → ${fd(c.end)}, <b>due ${fd(c.due)}</b>.${m?' '+esc(m[1])+'.':''}</span>`;
   };
-  f.addEventListener('input',upd);f.addEventListener('change',upd);upd();limHint(f);
+  f.addEventListener('input',upd);f.addEventListener('change',upd);upd();limHint(f);usualHint(f);
 }
+function usualHint(f){
+  if(!f.querySelector('[name=a]')||!f.querySelector('[name=s]'))return;
+  let h=$('#usualHint');if(!h){h=document.createElement('div');h.id='usualHint';f.querySelector('.row').before(h)}
+  const self=(UI.editTx&&UI.editTx.id)||null;
+  const upd=()=>{
+    const shop=(f.querySelector('[name=s]').value||'').trim().toLowerCase(),amt=+f.querySelector('[name=a]').value||0;
+    if(!shop||!amt){h.style.display='none';return}
+    const H=S.tx.filter(t=>t.id!==self&&(t.s||'').toLowerCase()===shop&&t.a>0).sort((a,b)=>b.d.localeCompare(a.d)).slice(0,12);
+    if(H.length<3){h.style.display='none';return}
+    const v=H.map(t=>t.a).sort((a,b)=>a-b),med=v[Math.floor(v.length/2)],mx=v[v.length-1];
+    let msg='';
+    if(amt>2*med&&amt-med>=1000&&amt>mx)msg=`This is ${(amt/med).toFixed(1)}× your usual ${rs(med)} here (highest before: ${rs(mx)}). Check the amount.`;
+    else if(med>=1000&&amt<med/8)msg=`Your usual here is about ${rs(med)}. Did you miss a digit?`;
+    if(!msg){h.style.display='none';return}
+    h.style.display='flex';h.className='note bad';h.innerHTML=`<span>⚠</span><span>${esc(msg)}</span>`};
+  f.addEventListener('input',upd);f.addEventListener('change',upd);upd()}
 function limHint(f){
   if(!f.querySelector('[name=a]'))return;
   let h=$('#limHint');if(!h){h=document.createElement('div');h.id='limHint';f.querySelector('.row').before(h)}
@@ -989,6 +1149,7 @@ function openClose(){
   ${gold.map(e=>`<div class="item" style="cursor:default"><div class="m"><div class="t">${esc(e.t)}</div><div class="s">${fd(e.d)} · redeem or renew</div></div><div class="a">${rs(e.a)}</div></div>`).join('')}
   ${open.length>1?'<button class="btn" data-a="closeAll" style="width:100%;margin-top:8px">Mark all card bills paid</button>':''}
   ${!todo&&Z.left<0?'<div class="note bad" style="margin-top:8px"><span>⚠</span><span>This salary did not cover its bills. Check the Pay-off planner under Spend → Cards.</span></div>':''}
+  <button class="btn" data-a="monthReview" style="width:100%;margin-top:8px">Monthly review</button>
   ${hasNext?'':'<button class="btn pri" data-a="closeStart" style="width:100%;margin-top:10px">Start next month</button>'}
   <button class="btn" data-a="close" style="width:100%;margin-top:8px">Done</button>`);
 }
@@ -999,7 +1160,7 @@ function salaryPlanHtml(){
   <div style="margin-top:8px"><div class="row sp"><span>Salary</span><b>${rs(Z.income)}</b></div>${bar(Z.income,'var(--acc)')}
   ${Z.rows.map(r=>`<div class="row sp"><span>− ${esc(r[0])}</span><b>${rs(r[1])}</b></div>${bar(r[1],'var(--c6)')}`).join('')}
   <div class="row sp" style="border-top:1px solid var(--line,#e5e7eb);padding-top:6px"><b>${Z.left<0?'Shortfall':'Left to spend'}</b><b>${Z.left<0?'−':''}${rs(Math.abs(Z.left))}</b></div></div>
-  <small class="mut" style="display:block;margin-top:6px">${Z.income?'':'Set the salary amount (tap the month at the top) to see what is left. '}Card bills still to pay: ${rs(Z.cardsLeft)}.${Z.gold?' Gold loans maturing in this window ('+rs(Z.gold)+') are not included — redeem or renew them.':''}</small><button class="btn sm" data-a="monthClose" style="margin-top:10px">Close this month</button></section>`;
+  <small class="mut" style="display:block;margin-top:6px">${Z.income?'':'Set the salary amount (tap the month at the top) to see what is left. '}Card bills still to pay: ${rs(Z.cardsLeft)}.${Z.gold?' Gold loans maturing in this window ('+rs(Z.gold)+') are not included — redeem or renew them.':''}</small><div class="row" style="margin-top:10px"><button class="btn sm" data-a="monthClose">Close this month</button><button class="btn sm" data-a="monthReview">Monthly review</button></div></section>`;
 }
 function alertsHtml(){
   const P=period(),W=windowOf(P),today=todayISO(),A=[];
@@ -1061,6 +1222,35 @@ function weekHtml(){
   <div class="kv"><span>Biggest purchase</span><b>${esc(big.s||big.c)} · ${rs(big.a)}</b></div>
   ${W.ptot?`<div class="kv"><span>Compared with the week before</span><b style="color:var(--${d>0?'bad':'good'})">${d>0?'▲ up ':d<0?'▼ down ':''}${rs(Math.abs(d))}</b></div>`:''}
   <button class="btn sm" data-a="wkDismiss" style="margin-top:10px">Got it</button></section>`}
+function reviewData(){
+  const P=period(),L=txs(),spent=sum(L),inc=P.income,B=S.budgets||{},sp=Object.fromEntries(agg(L,t=>t.c).map(x=>[x.k,x.v]));
+  const i=S.periods.findIndex(p=>p.id===P.id),prevP=i>0?S.periods[i-1]:null,prev=prevP?Object.fromEntries(agg(txs(prevP),t=>t.c).map(x=>[x.k,x.v])):null,ptot=prevP?sum(txs(prevP)):0;
+  const good=[],fix=[];
+  const over=CATS.filter(c=>B[c]>0&&(sp[c]||0)>B[c]).sort((a,b)=>(sp[b]-B[b])-(sp[a]-B[a])),under=CATS.filter(c=>B[c]>0&&(sp[c]||0)<=B[c]);
+  over.forEach(c=>fix.push(L2(`${c} was over budget by ${rs(sp[c]-B[c])}. Cut back or raise the budget to ${rs(Math.ceil(sp[c]*1.05/500)*500)}.`,`${c} අයවැය ${rs(sp[c]-B[c])} කින් ඉක්මවා ඇත. අඩු කරන්න, නැතහොත් අයවැය ${rs(Math.ceil(sp[c]*1.05/500)*500)} දක්වා වැඩි කරන්න.`)));
+  if(under.length)good.push(L2(`${under.length} categor${under.length===1?'y':'ies'} stayed within budget: ${under.slice(0,4).join(', ')}.`,`වර්ග ${under.length} ක් අයවැය තුළ පැවතුණි: ${under.slice(0,4).join(', ')}.`));
+  if(!Object.keys(B).length)fix.push(L2('No budgets are set. Use “Suggest budgets” on Home.','අයවැය සකසා නැත. මුල් පිටුවේ “අයවැය යෝජනා කරන්න” භාවිතා කරන්න.'));
+  if(prev){CATS.map(c=>({c,d:(sp[c]||0)-(prev[c]||0),p:prev[c]||0})).filter(x=>x.d>=1000&&(x.p===0||x.d/x.p>=.25)).sort((a,b)=>b.d-a.d).slice(0,3).forEach(x=>fix.push(L2(`${x.c} rose by ${rs(x.d)} compared with ${prevP.label}.`,`${prevP.label} හා සසඳන විට ${x.c} ${rs(x.d)} කින් ඉහළ ගොස් ඇත.`)));
+    if(spent<ptot)good.push(L2(`You spent ${rs(ptot-spent)} less than in ${prevP.label}.`,`${prevP.label} ට වඩා ${rs(ptot-spent)} කින් අඩුවෙන් වියදම් කළා.`))}
+  if(inc>0){const Z=salaryPlan(P);if(Z){if(Z.left<0)fix.push(L2(`This salary was short by ${rs(-Z.left)} after all bills. Plan which bills to move or reduce.`,`සියලු බිල්පත් ගෙවූ පසු මෙම වැටුප ${rs(-Z.left)} කින් අඩු විය. ගෙවීම් සැලසුම් කරන්න.`));else good.push(L2(`The salary covered every bill with ${rs(Z.left)} left.`,`වැටුප සියලු බිල්පත් ආවරණය කර ${rs(Z.left)} ඉතිරි විය.`))}}
+  Object.keys(S.cards).flatMap(limitInfo).filter(r=>r.state==='high'||r.state==='over').forEach(r=>fix.push(L2(`${r.k} (${r.h}) is ${f0(r.pct)}% used. Pay it down before using it again.`,`${r.k} (${r.h}) ${f0(r.pct)}% භාවිතා කර ඇත. නැවත භාවිතා කිරීමට පෙර ගෙවා අඩු කරන්න.`)));
+  const W=windowOf(P),open=W?stmtsDue(W.ws,W.we).filter(c=>!isPaid(c)).length:0;
+  if(open)fix.push(L2(`${open} card bill${open===1?' is':'s are'} not marked paid yet.`,`කාඩ්පත් බිල්පත් ${open} ක් තවම ගෙවූ බව සලකුණු කර නැත.`));
+  const behind=S.sink.filter(f=>{const left=f.target-fundSaved(f);if(!f.due||left<=0)return false;const mo=Math.max(1,Math.ceil(daysBetween(todayISO(),f.due)/30.4));return f.monthly<Math.ceil(left/mo)});
+  behind.forEach(f=>fix.push(L2(`Savings goal “${f.n}” is behind schedule. Raise the monthly amount.`,`ඉතිරි කිරීමේ ඉලක්කය “${f.n}” පසුගාමීයි. මාසික මුදල වැඩි කරන්න.`)));
+  const one=sum(L.filter(t=>t.n==='One time')),share=spent?one/spent*100:0;
+  if(share>=50)fix.push(L2(`${f0(share)}% of spending was one-time purchases. Check whether some could wait.`,`වියදමෙන් ${f0(share)}% ක් එක් වරක් මිලදී ගැනීම් විය. සමහරක් පසුව කළ හැකිදැයි බලන්න.`));
+  if((S.cash||[]).length||S.tx.some(t=>t.k==='Cash')){const cb=cashBalance();if(cb.bal<0)fix.push(L2('Cash in hand is below zero. Record the cash you withdrew.','අතේ ඇති මුදල් ඍණයි. ඔබ ගත් මුදල් සටහන් කරන්න.'))}
+  return{P,spent,inc,good,fix,top:agg(L,t=>t.c).slice(0,3)}}
+function openReview(){
+  const R=reviewData();
+  openSheet(`<h3>${L2('Monthly review','මාසික සමාලෝචනය')} · ${esc(R.P.label)}</h3>
+  <div class="tiles" style="margin:8px 0"><div class="tile"><small>${L2('Spent','වියදම')}</small><b>${rs(R.spent)}</b></div><div class="tile"><small>${L2('Salary','වැටුප')}</small><b>${rs(R.inc)}</b></div></div>
+  ${R.top.length?`<div class="kv"><span>${L2('Biggest categories','විශාලතම වර්ග')}</span><b>${R.top.map(x=>esc(x.k)+' '+rs(x.v)).join(' · ')}</b></div>`:''}
+  <div class="dh">${L2('WENT WELL','හොඳින් සිදු වූ දේ')}</div>${R.good.length?R.good.map(x=>`<div class="item" style="cursor:default"><span class="chip good" aria-hidden="true">✓</span><div class="m"><div class="s" style="color:var(--ink)">${esc(x)}</div></div></div>`).join(''):`<div class="mut" style="font-size:14px">${L2('Nothing stands out yet.','තවම කැපී පෙනෙන දෙයක් නැත.')}</div>`}
+  <div class="dh">${L2('FIX NEXT MONTH','ඊළඟ මාසයේදී නිවැරදි කරන්න')}</div>${R.fix.length?R.fix.map(x=>`<div class="item" style="cursor:default"><span class="chip warn" aria-hidden="true">⚠</span><div class="m"><div class="s" style="color:var(--ink)">${esc(x)}</div></div></div>`).join(''):`<div class="mut" style="font-size:14px">${L2('Nothing to fix. Keep it up.','නිවැරදි කිරීමට කිසිවක් නැත. දිගටම කරගෙන යන්න.')}</div>`}
+  <button class="btn" data-a="close" style="width:100%;margin-top:14px">${L2('Done','අවසන්')}</button>`);
+}
 function dateIssues(){
   const L=S.periods.filter(p=>p.from).sort((a,b)=>a.from.localeCompare(b.from)),out=[];
   for(let i=0;i<L.length;i++){const p=L[i],w=windowOf(p),n=L[i+1];
@@ -1221,6 +1411,7 @@ function render(top){
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===t[0]));
   const v={home:viewHome,spend:viewSpend,debts:viewDebts,income:viewIncome,plan:viewPlan,assets:viewAssets}[t[0]];
   $('#main').innerHTML=v()+((t[0]==='home'||t[0]==='spend')?'<button class="fab" data-a="addTx" aria-label="Add expense">+</button>':'');
+  xlAll();
   if(top)window.scrollTo(0,0);
 }
 document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t)return;const f=A[t.dataset.a];if(f){e.preventDefault();f(t.dataset)}});
