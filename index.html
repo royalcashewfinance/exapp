@@ -1367,7 +1367,13 @@ function safeHtml(){
   let extra='';
   if(P.from&&P.next&&P.next>P.from){
     const tot=daysBetween(P.from,P.next),today=todayISO(),el=Math.min(tot,Math.max(1,daysBetween(P.from,today)+1)),dl=Math.max(0,tot-el),fc=spent/el*tot,fe=P.income-com-fc;
-    extra=`<div class="tiles" style="margin:12px 0 0"><div class="tile"><small>${dl?'Safe per day · '+dl+' days left':'Period ended'}</small><b>${dl?rs(left/dl):'—'}</b></div><div class="tile"><small>Forecast month-end</small><b style="color:${fe<0?'var(--bad)':'var(--good)'}">${fe<0?'▼ ':'▲ '}${rs(fe)}</b></div></div><small style="display:block;margin-top:8px">At the current pace you will spend about ${rs(fc)} by ${fd(P.next)}.</small>`;
+    extra=`<div class="tiles" style="margin:12px 0 0"><div class="tile"><small>${dl?'Safe per day · '+dl+' days left':'Period ended'}</small><b>${dl?rs(left/dl):'—'}</b></div><div class="tile"><small>Forecast month-end</small><b style="color:${fe<0?'var(--bad)':'var(--good)'}">${fe<0?'▼ ':'▲ '}${rs(fe)}</b></div></div><details data-id="fe" ${UI.open.has('fe')?'open':''} style="margin-top:8px"><summary>How is this worked out?</summary>
+    <div class="kv"><span>Salary this month</span><b>${rs(P.income)}</b></div>
+    ${[['emi','Card EMIs',c.emi],['sup','Supplier installments',c.sup],['gold','Gold loan interest',c.gold]].filter(x=>sf[x[0]]).map(x=>`<div class="kv"><span>− ${x[1]}</span><b>${rs(x[2])}</b></div>`).join('')}
+    <div class="kv"><span>− Spent so far (${el} of ${tot} days)</span><b>${rs(spent)}</b></div>
+    <div class="kv"><span>− Expected spending for the other ${dl} day${dl===1?'':'s'}</span><b>${rs(Math.max(0,fc-spent))}</b></div>
+    <div class="kv"><b>Month-end forecast</b><b style="color:${fe<0?'var(--bad)':'var(--good)'}">${fe<0?'▼ ':'▲ '}${rs(fe)}</b></div>
+    <small class="mut" style="display:block;margin-top:6px">Expected spending = your average of ${rs(spent/el)} per day so far × ${dl} days left. Total at this pace: ${rs(fc)} by ${fd(P.next)}.${el<7?' Only '+el+' day'+(el===1?'':'s')+' of data so far, so this is rough.':''}${P.income>0?'':' No salary amount is set for this month.'}</small></details>`;
   }else extra=`<small style="display:block;margin-top:10px">Add the date this salary is received and the next salary date (tap the balance card) to get a per-day allowance and a month-end forecast.</small>`;
   return `<section class="card"><h2>Safe to spend</h2><div class="row sp"><div><div class="big" style="color:${left<0?'var(--bad)':'var(--ink)'}">${left<0?'▼ ':''}${rs(left)}</div><small>income − commitments − spent so far</small></div></div><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:12px">${chips}</div>${extra}</section>`;
 }
